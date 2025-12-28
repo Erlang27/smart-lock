@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SmartLock Pro - Erlang</title>
+    <!-- Framework & Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #F8F9FD; color: #1A202C; }
+        .purple-card { background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%); box-shadow: 0 20px 40px -10px rgba(99, 102, 241, 0.4); }
+        .glass-blur { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border-top: 1px solid rgba(255,255,255,0.3); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        #progress-ring { transition: stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1); }
+        .active-day { background-color: #6366f1; color: white; box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3); }
+        @keyframes pulse-ring { 0% { transform: scale(.33); opacity: 1; } 80%, 100% { opacity: 0; } }
+        .dot-online::before { content: ''; position: absolute; width: 100%; height: 100%; background: #22c55e; border-radius: 50%; animation: pulse-ring 1.25s infinite; left: 0; }
+    </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen pb-32">
+
+    <!-- Header Section -->
+    <header class="p-8 flex justify-between items-center">
+        <div class="flex items-center gap-4">
+            <div class="relative">
+                <div class="w-14 h-14 bg-indigo-100 rounded-full border-2 border-white shadow-sm overflow-hidden p-1">
+                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Erlang" alt="Avatar">
+                </div>
+                <div class="absolute bottom-0 right-1 w-3 h-3 bg-green-500 border-2 border-white rounded-full dot-online"></div>
+            </div>
+            <div>
+                <h1 class="text-xl font-extrabold tracking-tight">Good day, <span class="text-indigo-600">Erlang</span></h1>
+                <p id="live-clock" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Sunday, 28 Dec</p>
+            </div>
+        </div>
+        <button class="w-11 h-11 bg-white rounded-2xl flex items-center justify-center shadow-sm border border-slate-50">
+            <i data-lucide="bell" class="w-5 h-5 text-slate-300"></i>
+        </button>
+    </header>
+
+    <main class="px-8 space-y-6">
+        
+        <!-- Status Card (The Main Switch) -->
+        <section class="purple-card rounded-[3rem] p-8 text-white relative h-72 flex flex-col justify-between overflow-hidden">
+            <div class="z-10 flex justify-between items-start">
+                <div>
+                    <h2 class="text-lg font-bold">Door Status</h2>
+                    <p id="status-label" class="text-xs opacity-70 font-medium italic tracking-wide">Monitoring System...</p>
+                </div>
+                <i data-lucide="shield-check" class="w-6 h-6 opacity-80"></i>
+            </div>
+
+            <!-- SVG Circular Progress -->
+            <div class="absolute right-[-10%] top-0 opacity-10"><i data-lucide="lock" class="w-40 h-40"></i></div>
+            
+            <div class="flex justify-center items-center relative z-10">
+                <svg class="w-28 h-28 transform -rotate-90">
+                    <circle cx="56" cy="56" r="50" stroke="rgba(255,255,255,0.2)" stroke-width="8" fill="none" />
+                    <circle id="progress-ring" cx="56" cy="56" r="50" stroke="white" stroke-width="10" fill="none" 
+                            stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" />
+                </svg>
+                <div class="absolute flex flex-col items-center">
+                    <span id="percent-val" class="text-2xl font-black">0%</span>
+                    <span class="text-[8px] uppercase font-bold tracking-widest opacity-60">Secure</span>
+                </div>
+            </div>
+
+            <button onclick="triggerUnlock()" id="unlock-btn" class="bg-white text-indigo-600 w-full py-4 rounded-[1.8rem] font-extrabold text-xs tracking-[0.2em] shadow-xl active:scale-95 transition-all z-10">
+                OPEN SMART LOCK
+            </button>
+        </section>
+
+        <!-- Stats Grid (WiFi & Battery) -->
+        <section class="grid grid-cols-2 gap-4">
+            <div class="bg-white rounded-[2.5rem] p-6 shadow-sm h-40 flex flex-col justify-between border border-slate-50">
+                <div class="flex justify-between items-center"><span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">Signal</span><i data-lucide="wifi" class="w-4 h-4 text-emerald-500"></i></div>
+                <h4 id="wifi-val" class="text-2xl font-black">-- <span class="text-xs font-normal text-slate-300 italic">dBm</span></h4>
+            </div>
+            <div class="bg-white rounded-[2.5rem] p-6 shadow-sm h-40 flex flex-col justify-between border border-slate-50">
+                <div class="flex justify-between items-center"><span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">Battery</span><i data-lucide="zap" class="w-4 h-4 text-amber-500"></i></div>
+                <h4 id="batt-val" class="text-2xl font-black text-amber-500">12.4 <span class="text-xs font-normal text-slate-300">V</span></h4>
+            </div>
+        </section>
+
+        <!-- Dynamic Calendar -->
+        <section class="mt-2">
+            <h3 class="font-extrabold text-sm mb-4 px-2" id="current-month">December 2025</h3>
+            <div id="calendar-days" class="flex gap-4 overflow-x-auto no-scrollbar pb-2">
+                <!-- Days generated by JS -->
+            </div>
+        </section>
+
+        <!-- Access Log -->
+        <section class="bg-white rounded-[3rem] p-8 shadow-sm border border-slate-50">
+            <h3 class="font-extrabold mb-6 flex items-center gap-2"><i data-lucide="history" class="text-indigo-500 w-5 h-5"></i> Access History</h3>
+            <div id="log-list" class="space-y-4">
+                <div class="text-center py-4 opacity-20 italic text-xs">Syncing data...</div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 h-28 glass-blur flex items-center justify-around px-8 z-50 rounded-t-[3rem]">
+        <button class="flex flex-col items-center gap-1 text-indigo-600 scale-110"><i data-lucide="home" class="fill-indigo-600/10"></i><span class="text-[9px] font-bold uppercase tracking-tighter">Home</span></button>
+        <button onclick="window.location.href='/capture'" class="flex flex-col items-center gap-1 text-slate-300"><i data-lucide="camera"></i><span class="text-[9px] font-bold uppercase tracking-tighter">Live</span></button>
+        <button class="flex flex-col items-center gap-1 text-slate-300"><i data-lucide="clipboard-list"></i><span class="text-[9px] font-bold uppercase tracking-tighter">Report</span></button>
+        <button class="flex flex-col items-center gap-1 text-slate-300"><i data-lucide="user"></i><span class="text-[9px] font-bold uppercase tracking-tighter">User</span></button>
+    </nav>
+
+    <script>
+        lucide.createIcons();
+
+        // CONFIG DATA
+        const TOKEN = "BBUS-y058rIWnSZ9aHaCDz8lUcyK83TrqZZ";
+        const VAR_ID_PINTU = "69501438f7244b8b50ef2352";
+        const DEVICE_LABEL = "esp32-cam";
+
+        // 1. Realtime Clock & Date
+        function updateDateTime() {
+            const now = new Date();
+            const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            document.getElementById('live-clock').innerText = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+            document.getElementById('current-month').innerText = `${months[now.getMonth()]} ${now.getFullYear()}`;
+        }
+        updateDateTime();
+
+        // 2. Generate Calendar Days
+        function generateCalendar() {
+            const container = document.getElementById('calendar-days');
+            const daysShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const today = new Date();
+            for (let i = -2; i <= 4; i++) {
+                const date = new Date();
+                date.setDate(today.getDate() + i);
+                const isToday = i === 0;
+                container.innerHTML += `
+                    <div class="flex flex-col items-center min-w-[4rem] py-5 rounded-[2rem] transition-all ${isToday ? 'active-day scale-105' : 'bg-white text-slate-400 shadow-sm'}">
+                        <span class="text-[10px] font-bold uppercase mb-1">${daysShort[date.getDay()]}</span>
+                        <span class="text-lg font-black">${date.getDate()}</span>
+                    </div>`;
+            }
+        }
+        generateCalendar();
+
+        // 3. Trigger Unlock
+        async function triggerUnlock() {
+            const btn = document.getElementById('unlock-btn');
+            btn.innerText = "AUTHENTICATING...";
+            btn.disabled = true;
+            try {
+                await fetch(`https://industrial.api.ubidots.com/api/v1.6/variables/${VAR_ID_PINTU}/values/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Auth-Token': TOKEN },
+                    body: JSON.stringify({ value: 1 })
+                });
+                setTimeout(updateData, 1500);
+            } catch (e) {
+                alert("Connection Failed");
+                btn.disabled = false;
+                btn.innerText = "OPEN SMART LOCK";
+            }
+        }
+
+        // 4. Update Realtime Data (Polling)
+        async function updateData() {
+            try {
+                // Get Last Status RSSI & BATT from Device
+                const resDev = await fetch(`https://industrial.api.ubidots.com/api/v1.6/devices/${DEVICE_LABEL}/_/values/last/`, {
+                    headers: { 'X-Auth-Token': TOKEN }
+                });
+                const dData = await resDev.json();
+                if(dData.rssi) document.getElementById('wifi-val').innerHTML = `${dData.rssi.value} <span class="text-xs font-normal text-slate-300 italic">dBm</span>`;
+                if(dData.battery) document.getElementById('batt-val').innerHTML = `${dData.battery.value.toFixed(1)} <span class="text-xs font-normal text-slate-300">V</span>`;
+
+                // Get Pintu Status
+                const resP = await fetch(`https://industrial.api.ubidots.com/api/v1.6/variables/${VAR_ID_PINTU}/values/?page_size=1`, {
+                    headers: { 'X-Auth-Token': TOKEN }
+                });
+                const pData = await resP.json();
+                const isOpen = pData.results[0].value === 1;
+                
+                document.getElementById('progress-ring').style.strokeDashoffset = isOpen ? "0" : "314";
+                document.getElementById('percent-val').innerText = isOpen ? "100%" : "0%";
+                document.getElementById('status-label').innerText = isOpen ? "Authorized Access" : "System Armed & Secured";
+                document.getElementById('unlock-btn').innerText = isOpen ? "DOOR OPENED" : "OPEN SMART LOCK";
+                document.getElementById('unlock-btn').disabled = isOpen;
+
+                // Get History Logs
+                const resL = await fetch(`https://industrial.api.ubidots.com/api/v1.6/variables/${VAR_ID_PINTU}/values/?page_size=4`, {
+                    headers: { 'X-Auth-Token': TOKEN }
+                });
+                const lData = await resL.json();
+                const list = document.getElementById('log-list');
+                list.innerHTML = "";
+                lData.results.forEach(log => {
+                    if(log.value == 1) {
+                        const time = new Date(log.timestamp).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+                        list.innerHTML += `
+                            <div class="flex items-center justify-between p-4 rounded-[2rem] bg-slate-50/50 border border-white">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm text-indigo-500"><i data-lucide="key" class="w-5 h-5"></i></div>
+                                    <div><p class="text-xs font-bold uppercase tracking-tighter">Manual Unlock</p><p class="text-[9px] text-slate-400 font-bold uppercase mt-1">${time} • SUCCESS</p></div>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-100"></i>
+                            </div>`;
+                    }
+                });
+                lucide.createIcons();
+            } catch (e) {}
+        }
+
+        setInterval(updateData, 4000);
+        updateData();
+    </script>
+</body>
+</html>
